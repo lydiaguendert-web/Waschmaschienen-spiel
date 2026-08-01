@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Wäsche-Sortier-Spiel</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(180deg, #a8d8ff 0%, #e0f2ff 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+    user-select: none;
+  }
+  h1 {
+    color: #1b4f72;
+    margin: 12px 0 4px;
+    font-size: 26px;
+    text-align: center;
+  }
+  #info {
+    color: #1b4f72;
+    margin-bottom: 6px;
+    font-size: 14px;
+    text-align: center;
+  }
+  #hud {
+    display: flex;
+    gap: 24px;
+    font-size: 18px;
+    font-weight: bold;
+    color: #154360;
+    margin-bottom: 6px;
+  }
+  #gameArea {
+    position: relative;
+    width: 480px;
+    max-width: 95vw;
+    height: 520px;
+    background: #eaf6ff;
+    border: 4px solid #2874a6;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .machine {
+    position: absolute;
+    bottom: 0;
+    width: 33.33%;
+    height: 90px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    border-top: 3px dashed #2874a6;
+  }
+  .machine .label {
+    font-size: 13px;
+    font-weight: bold;
+    margin-bottom: 6px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    color: white;
+  }
+  .drum {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    border: 6px solid #566573;
+    background: radial-gradient(circle, #d6dbdf 40%, #aeb6bf 100%);
+  }
+  .item {
+    position: absolute;
+    width: 34px;
+    height: 34px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+  }
+  #startScreen, #gameOverScreen {
+    position: absolute;
+    inset: 0;
+    background: rgba(255,255,255,0.95);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 20px;
+    z-index: 10;
+  }
+  #gameOverScreen { display: none; }
+  button {
+    margin-top: 14px;
+    padding: 12px 26px;
+    font-size: 16px;
+    font-weight: bold;
+    background: #2874a6;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  button:hover { background: #1b4f72; }
+  #controls {
+    margin-top: 10px;
+    color: #566573;
+    font-size: 13px;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<h1>🧺 Wäsche-Sortier-Spiel</h1>
+<div id="info">Sortiere die fallende Wäsche in die richtige Waschmaschine!</div>
+<div id="hud">
+  <div>Punkte: <span id="score">0</span></div>
+  <div>Leben: <span id="lives">3</span></div>
+  <div>Level: <span id="level">1</span></div>
+</div>
+
+<div id="gameArea">
+
+  <div id="startScreen">
+    <h2>So funktioniert's</h2>
+    <p style="max-width:380px;">
+      Wäschestücke fallen von oben. Bewege den Wäschekorb mit den Pfeiltasten
+      (← →) oder A/D unter die passende Waschmaschine:<br><br>
+      ⚪ <b>Weiß</b> → Weißwäsche-Maschine<br>
+      🎨 <b>Bunt</b> → Buntwäsche-Maschine<br>
+      ⚫ <b>Dunkel</b> → Dunkelwäsche-Maschine<br><br>
+      Falsche Maschine oder verpasstes Teil kostet ein Leben!
+    </p>
+    <button id="startBtn">Spiel starten</button>
+  </div>
+
+  <div id="gameOverScreen">
+    <h2>Waschtag beendet! 🧺</h2>
+    <p id="finalScore" style="font-size:18px;"></p>
+    <button id="restartBtn">Nochmal spielen</button>
+  </div>
+
+  <div class="machine" style="left:0%;">
+    <div class="label" style="background:#7f8c8d;">Weiß</div>
+    <div class="drum"></div>
+  </div>
+  <div class="machine" style="left:33.33%;">
+    <div class="label" style="background:#e67e22;">Bunt</div>
+    <div class="drum"></div>
+  </div>
+  <div class="machine" style="left:66.66%;">
+    <div class="label" style="background:#2c3e50;">Dunkel</div>
+    <div class="drum"></div>
+  </div>
+
+  <div id="basket" style="position:absolute; bottom:90px; width:70px; height:24px; background:#ba8449; border-radius:0 0 12px 12px; border:3px solid #7d5a34; left:50%; transform:translateX(-50%);"></div>
+
+</div>
+
+<div id="controls">Steuerung: ← → oder A / D. Viel Erfolg beim Sortieren!</div>
+
+<script>
+const gameArea = document.getElementById('gameArea');
+const basket = document.getElementById('basket');
+const scoreEl = document.getElementById('score');
+const livesEl = document.getElementById('lives');
+const levelEl = document.getElementById('level');
+const startScreen = document.getElementById('startScreen');
+const gameOverScreen = document.getElementById('gameOverScreen');
+const finalScoreEl = document.getElementById('finalScore');
+
+const AREA_W = 480;
+const AREA_H = 520;
+const BASKET_W = 70;
+const BASKET_SPEED = 9;
+
+let score = 0;
+let lives = 3;
+let level = 1;
+let running = false;
+let basketX = AREA_W/2 - BASKET_W/2;
+let keys = {};
+let items = [];
+let spawnTimer = 0;
+let spawnInterval = 90;
+let fallSpeed = 2.2;
+let animFrame;
+
+const types = [
+  { key: 'weiss', emoji: '🤍', color: '#f4f6f6', zone: 0 },
+  { key: 'bunt', emoji: '🌈', color: '#f39c12', zone: 1 },
+  { key: 'dunkel', emoji: '⬛', color: '#2c3e50', zone: 2 }
+];
+
+function updateGameAreaWidth() {
+  return gameArea.clientWidth;
+}
+
+document.addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+});
+document.addEventListener('keyup', e => {
+  keys[e.key.toLowerCase()] = false;
+});
+
+function resetGame() {
+  score = 0;
+  lives = 3;
+  level = 1;
+  items.forEach(i => i.el.remove());
+  items = [];
+  spawnTimer = 0;
+  spawnInterval = 90;
+  fallSpeed = 2.2;
+  basketX = updateGameAreaWidth()/2 - BASKET_W/2;
+  updateHUD();
+}
+
+function updateHUD() {
+  scoreEl.textContent = score;
+  livesEl.textContent = lives;
+  levelEl.textContent = level;
+}
+
+function spawnItem() {
+  const w = updateGameAreaWidth();
+  const t = types[Math.floor(Math.random() * types.length)];
+  const el = document.createElement('div');
+  el.className = 'item';
+  el.style.background = t.color;
+  el.textContent = t.emoji;
+  el.style.color = t.key === 'dunkel' ? 'white' : '#333';
+  const x = Math.random() * (w - 34);
+  el.style.left = x + 'px';
+  el.style.top = '-34px';
+  gameArea.appendChild(el);
+  items.push({ el, x, y: -34, type: t });
+}
+
+function endGame() {
+  running = false;
+  cancelAnimationFrame(animFrame);
+  finalScoreEl.textContent = `Du hast ${score} Punkte erreicht (Level ${level}).`;
+  gameOverScreen.style.display = 'flex';
+}
+
+function loop() {
+  if (!running) return;
+  const w = updateGameAreaWidth();
+
+  if (keys['arrowleft'] || keys['a']) basketX -= BASKET_SPEED;
+  if (keys['arrowright'] || keys['d']) basketX += BASKET_SPEED;
+  basketX = Math.max(0, Math.min(w - BASKET_W, basketX));
+  basket.style.left = basketX + 'px';
+  basket.style.transform = 'none';
+
+  spawnTimer++;
+  if (spawnTimer >= spawnInterval) {
+    spawnTimer = 0;
+    spawnItem();
+  }
+
+  const basketTop = AREA_H - 90 - 24;
+
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    it.y += fallSpeed;
+    it.el.style.top = it.y + 'px';
+
+    const itemCenterX = it.x + 17;
+    const caught = it.y + 34 >= basketTop &&
+                   it.y <= basketTop + 24 &&
+                   itemCenterX >= basketX &&
+                   itemCenterX <= basketX + BASKET_W;
+
+    if (caught) {
+      const zoneWidth = w / 3;
+      const zoneIndex = Math.floor(basketX / zoneWidth + 0.5 * (BASKET_W/zoneWidth));
+      const basketCenterZone = Math.floor((basketX + BASKET_W/2) / zoneWidth);
+      if (basketCenterZone === it.type.zone) {
+        score += 10;
+      } else {
+        lives -= 1;
+      }
+      it.el.remove();
+      items.splice(i, 1);
+      updateHUD();
+      if (lives <= 0) { endGame(); return; }
+      if (score > 0 && score % 100 === 0) {
+        level += 1;
+        fallSpeed += 0.4;
+        spawnInterval = Math.max(35, spawnInterval - 8);
+      }
+      continue;
+    }
+
+    if (it.y > AREA_H) {
+      lives -= 1;
+      it.el.remove();
+      items.splice(i, 1);
+      updateHUD();
+      if (lives <= 0) { endGame(); return; }
+    }
+  }
+
+  animFrame = requestAnimationFrame(loop);
+}
+
+function startGame() {
+  resetGame();
+  startScreen.style.display = 'none';
+  gameOverScreen.style.display = 'none';
+  running = true;
+  animFrame = requestAnimationFrame(loop);
+}
+
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('restartBtn').addEventListener('click', startGame);
+</script>
+</body>
+</html>
